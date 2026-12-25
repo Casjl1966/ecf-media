@@ -180,14 +180,15 @@ function ctxFor(id){var c=$(id);if(c.width!==CW){c.width=CW;c.height=CW;}var x=c
 function noShadow(x){x.shadowColor='rgba(0,0,0,0)';x.shadowBlur=0;x.shadowOffsetX=0;x.shadowOffsetY=0;}
 function ink(x,txt,size){var m=x.measureText(txt),a=m.actualBoundingBoxAscent,d=m.actualBoundingBoxDescent;if(typeof a!=='number'||typeof d!=='number'){a=size*S*0.72;d=size*S*0.02;}return {w:m.width,a:a,d:d};}
 /* gold(): painted gradient letters, centred on cx, ink centred on cy, with a soft shadow.
-   al = how strong each shadow layer is (the engine blurs once and multiplies; layers come closest to that) */
+   al = how strong each shadow layer is (the engine blurs once and multiplies; layers come closest to that).
+   The shadow is cast by plain letters in the shadow colour, then the gradient letters are drawn on top. */
 function gold(x,cx,cy,txt,size,top,bot,sh,rad,off,al){
   x.font='700 '+(size*S)+'px HKName';
   var k=ink(x,txt,size),base=cy*S+(k.a-k.d)/2,left=cx*S-k.w/2,p=4*S,i;
   var g=x.createLinearGradient(0,base-k.a-p,0,base+k.d+p);g.addColorStop(0,rgb(top));g.addColorStop(1,rgb(bot));
-  x.fillStyle=g;
+  x.fillStyle=rgb(sh);
   for(i=0;i<al.length;i++){x.shadowColor=rgb(sh,al[i]);x.shadowBlur=2*rad*S;x.shadowOffsetX=0;x.shadowOffsetY=off*S;x.fillText(txt,left,base);}
-  noShadow(x);x.fillText(txt,left,base);
+  noShadow(x);x.fillStyle=g;x.fillText(txt,left,base);
 }
 /* halo(): one colour with a soft dark halo, left edge at lx, ink centred on cy.
    The engine thickens the letters, blurs and darkens them; stacked soft shadows come closest to that.
@@ -195,9 +196,9 @@ function gold(x,cx,cy,txt,size,top,bot,sh,rad,off,al){
 function halo(x,lx,cy,txt,size,col,glow,rad,al){
   x.font='700 '+(size*S)+'px HKName';
   var k=ink(x,txt,size),base=cy*S+(k.a-k.d)/2,left=lx*S,i;
-  x.fillStyle=rgb(col);
+  x.fillStyle=rgb(glow);
   for(i=0;i<al.length;i++){x.shadowColor=rgb(glow,al[i][0]);x.shadowBlur=2*rad*S*al[i][1];x.shadowOffsetX=0;x.shadowOffsetY=0;x.fillText(txt,left,base);}
-  noShadow(x);x.fillText(txt,left,base);
+  noShadow(x);x.fillStyle=rgb(col);x.fillText(txt,left,base);
 }
 /* plain line, centred on cx, top of the line box at `top` (the engine's ascent is ceil(0.978 x size)) */
 function line(x,txt,font,size,cx,top,col){x.font='400 '+(size*S)+'px '+font;x.fillStyle=rgb(col);x.textAlign='center';x.fillText(txt,cx*S,(top+Math.ceil(0.978*size))*S);x.textAlign='left';}
@@ -225,7 +226,9 @@ function drawP02(n){var t=n+',';halo(ctxFor('c-p02'),250,430,t,fit(t,LW,236),GOL
 function drawP23(n){gold(ctxFor('c-p23'),PG*0.5,PG*0.445,n,fit(n,PG*0.80,660),[226,120,60],[176,52,72],[255,246,224],40,0,[1,1,0.5]);}
 function drawP24(n){var t=poss(n);gold(ctxFor('c-p24'),PG/2,PG*0.165,t,fit(t,PG*0.80,250),[176,70,72],[120,34,72],[255,246,232],34,0,[1,1,0.3]);}
 
-function fontsOK(){try{return document.fonts.check('700 100px HKName')&&document.fonts.check('400 100px HKBody')&&document.fonts.check('400 100px HKIt')&&document.fonts.check('400 100px HKTit');}catch(e){return true;}}
+/* a book font is ready when text set in it measures differently from the stand-in font */
+function okFont(f,w){var t='Elijah mW,\u2019';MC.font=w+' 100px '+f+',monospace';var a=MC.measureText(t).width;MC.font=w+' 100px monospace';return Math.abs(a-MC.measureText(t).width)>1;}
+function fontsOK(){return okFont('HKName','700')&&okFont('HKBody','400')&&okFont('HKIt','400')&&okFont('HKTit','400');}
 function loadFonts(){if(!document.fonts||!document.fonts.load)return Promise.resolve();var f=['700 100px HKName','400 100px HKBody','400 100px HKIt','400 100px HKTit'];return Promise.all(f.map(function(s){return document.fonts.load(s,'Noah ,\u2019');}));}
 function cleanName(v){return v.replace(/[\u2018\u2019'`\u00B4]/g,'\u2019').replace(/[^A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u0152\u0153\u2019 \-]/g,'').replace(/\s+/g,' ').replace(/-{2,}/g,'-').replace(/\u2019{2,}/g,'\u2019').replace(/^[ \-\u2019]+/,'').slice(0,18);}
 function cleanFrom(v){return v.replace(/[\u2018\u2019'`\u00B4]/g,'\u2019').replace(/[^A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u0152\u0153\u2019 \-,&.]/g,'').replace(/\s+/g,' ').replace(/^[ ,&.\-]+/,'').slice(0,48);}
@@ -271,8 +274,9 @@ $('go').addEventListener('submit',function(e){
 $('again').addEventListener('click',function(e){e.preventDefault();var nm=$('nm');try{$('top').scrollIntoView({behavior:'auto',block:'start'});}catch(x){window.scrollTo(0,0);}try{nm.focus();nm.setSelectionRange(0,nm.value.length);}catch(x){}});
 var ms=document.querySelectorAll('a.mail'),mi;for(mi=0;mi<ms.length;mi++)ms[mi].addEventListener('click',function(){track('Book email click',{at:this.getAttribute('data-at')});});
 state.from=cleanFrom($('fr').value);state.name=cleanName($('nm').value);
-function start(){if(!render()&&document.fonts&&document.fonts.ready)document.fonts.ready.then(render);}
+var tries=0;function start(){if(render())return;if(tries++<40)setTimeout(start,500);}
 loadFonts().then(start,start);
+window.addEventListener('load',start);
 window.addEventListener('pageshow',function(){state.name=cleanName($('nm').value);state.from=cleanFrom($('fr').value);later();});
 </script>
 </body></html>
